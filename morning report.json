@@ -1,0 +1,317 @@
+{
+  "name": "morning report",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "28e0a93a-e62f-4c28-9520-c6dde9b8da4d",
+      "name": "тг_отправка_сообщения",
+      "webhookId": "93241fb4-1912-4aed-90b5-9b6b6e6ba9bc",
+      "credentials": {
+        "telegramApi": {
+          "id": "wCgqhcajD3vHJ1Rp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "988629cd-2575-47f6-88ce-b688fb32b616",
+              "leftValue": "={{ $json.message.text.toLowerCase() }}",
+              "rightValue": "отчет",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a2daf370-cf7e-433d-ae15-ef1165c0f224",
+      "name": "если_отчет"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1V3jqn39_FTCbiBo_9hjiyCkLYuMN7aftCAI0rKfsoRs",
+          "mode": "list",
+          "cachedResultName": "Продажи",
+          "cachedResultUrl": "https://docs.google.com/..."
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Текущие продажи",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/..."
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        -96
+      ],
+      "id": "2bc38119-2641-4717-9a7f-454ba3bb5c3e",
+      "name": "получить_строки"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst date = new Date().toLocaleDateString(\"ru-RU\");\n\nlet totalSum = 0;\nlet orderCount = 0;\nlet managersName = [];\nlet managersData = [];\n\nfor (let i = 0; i < items.length; i++) {\n  if (items[i].json.sales_sum != 0) {\n    totalSum += items[i].json.sales_sum;\n    orderCount++;\n  }\n\n  let manager = items[i].json.manager;\n  if (!managersName.includes(manager)) {\n    managersName.push(manager);\n  }\n}\n\nmanagersName.forEach((m) => {\n  let salesCount = 0;\n  let salesSummary = 0;\n\n  for (let i = 0; i < items.length; i++) {\n    if (items[i].json.manager === m) {\n      salesCount++;\n      salesSummary += items[i].json.sales_sum;\n    }\n  }\n\n  if (salesCount != 0) {\n    managersData.push({\n      name: m,\n      salesCount,\n      salesSummary,\n    });\n  }\n});\n\nlet managerList=\"\";\nmanagersData.forEach((m) => {\n managerList += `• ${m.name} — ${m.salesSummary} (${m.salesCount} сд.)\\n`;\n});\n\nreturn [\n  {\n    json: {\n      managerList,\n      reportText: `📊 <b>Отчет по продажам (${date})</b> \\n\\n <b>По менеджерам:</b> \\n${managerList} \\n📦 <b>Всего сделок:</b> ${orderCount}\\n 💰 <b>Общая выручка:</b>  ${totalSum}`,\n      managersData,\n      dateReport: `📊 Отчет по продажам (${date})`,\n      totalSum: `💰 Общая выручка: ${totalSum}`,\n      orderCount: `📦 Всего сделок: ${orderCount}`,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "5be79db4-f370-41b4-93d7-150bf9d48fc3",
+      "name": "обработка_строк"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('тг_отправка_сообщения').item.json.message.chat.id }}",
+        "text": "={{ $json.reportText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "273226ae-9af7-478c-9578-c2c7a5f0fa03",
+      "name": "тг_отправить_отчет",
+      "webhookId": "17fc6845-ba73-4c90-9726-0514b7aab9a0"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "Для получения отчета, требуется написать сообщение \"Отчет\"  в чат.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        96
+      ],
+      "id": "1ce5ce49-5dbf-442a-bdd3-6a4a88e368e1",
+      "name": "тг_уведомление",
+      "webhookId": "8a9be00d-ff69-43a3-ae2b-5212fb074d00"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        320
+      ],
+      "id": "f83208d5-8a35-4038-b7ce-cb2b846a5c8b",
+      "name": "расписание_9_утра"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1V3jqn39_FTCbiBo_9hjiyCkLYuMN7aftCAI0rKfsoRs",
+          "mode": "list",
+          "cachedResultName": "Продажи",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/..."
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Текущие продажи",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/..."
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        320
+      ],
+      "id": "2562fbcd-aec1-48cd-bb02-52c7deee154c",
+      "name": "получить_строки_по_расписанию"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst date = new Date().toLocaleDateString(\"ru-RU\");\n\nlet totalSum = 0;\nlet orderCount = 0;\nlet managersName = [];\nlet managersData = [];\n\nfor (let i = 0; i < items.length; i++) {\n  if (items[i].json.sales_sum != 0) {\n    totalSum += items[i].json.sales_sum;\n    orderCount++;\n  }\n\n  let manager = items[i].json.manager;\n  if (!managersName.includes(manager)) {\n    managersName.push(manager);\n  }\n}\n\nmanagersName.forEach((m) => {\n  let salesCount = 0;\n  let salesSummary = 0;\n\n  for (let i = 0; i < items.length; i++) {\n    if (items[i].json.manager === m) {\n      salesCount++;\n      salesSummary += items[i].json.sales_sum;\n    }\n  }\n\n  if (salesCount != 0) {\n    managersData.push({\n      name: m,\n      salesCount,\n      salesSummary,\n    });\n  }\n});\n\nlet managerList=\"\";\nmanagersData.forEach((m) => {\n managerList += `• ${m.name} — ${m.salesSummary} (${m.salesCount} сд.)\\n`;\n});\n\nreturn [\n  {\n    json: {\n      managerList,\n      reportText: `📊 <b>Отчет по продажам (${date})</b> \\n\\n <b>По менеджерам:</b> \\n${managerList} \\n\\n📦 <b>Всего сделок:</b> ${orderCount}\\n 💰 <b>Общая выручка:</b>  ${totalSum}`,\n      managersData,\n      dateReport: `📊 Отчет по продажам (${date})`,\n      totalSum: `💰 Общая выручка: ${totalSum}`,\n      orderCount: `📦 Всего сделок: ${orderCount}`,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        320
+      ],
+      "id": "9addddec-176e-4207-8614-c450a1d26fd7",
+      "name": "обработка_строк_расп"
+    },
+    {
+      "parameters": {
+        "chatId": "=yout_chat_id",
+        "text": "={{ $json.reportText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        320
+      ],
+      "id": "527ac800-54f4-44cc-86f0-c117f2a6d75c",
+      "name": "тг_отчет_по_расписанию",
+      "webhookId": "17fc6845-ba73-4c90-9726-0514b7aab9a0"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "тг_отправка_сообщения": {
+      "main": [
+        [
+          {
+            "node": "если_отчет",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "если_отчет": {
+      "main": [
+        [
+          {
+            "node": "получить_строки",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "тг_уведомление",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "получить_строки": {
+      "main": [
+        [
+          {
+            "node": "обработка_строк",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "обработка_строк": {
+      "main": [
+        [
+          {
+            "node": "тг_отправить_отчет",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "расписание_9_утра": {
+      "main": [
+        [
+          {
+            "node": "получить_строки_по_расписанию",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "получить_строки_по_расписанию": {
+      "main": [
+        [
+          {
+            "node": "обработка_строк_расп",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "обработка_строк_расп": {
+      "main": [
+        [
+          {
+            "node": "тг_отчет_по_расписанию",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1e19294a-2f3d-4628-9a85-4078d57bfdb7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "44b3b46d1019fdd0e723a4476d6c846f3735b3507e453425a7e965bc6ce4473a"
+  },
+  "nodeGroups": [],
+  "id": "z63FBoTjJoUOaTS8",
+  "tags": []
+}
